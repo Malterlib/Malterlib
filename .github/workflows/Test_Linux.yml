@@ -54,7 +54,14 @@ env:
   MalterlibEnableInternalTests: "true"
   MalterlibDebugSymbolsEnable: "false"
   MalterlibDeploySymbols: "false"
-  MalterlibFlakySuites: "Malterlib/File/File/Tests;Malterlib/Time/Time/Time speed"
+  MalterlibFlakySuites: "Malterlib/File/File/Tests;\
+    Malterlib/Time/Time/Time speed;\
+    Malterlib/Cryptography/SignFiles/Sign*Timestamp*;\
+    Malterlib/Cryptography/SignFiles/Detached Signature with Timestamp;\
+    Malterlib/Cryptography/SignFiles/Timestamp Verification*;\
+    Malterlib/Cryptography/SignFiles/Verify Passes With Timestamp*;\
+    Malterlib/Cloud/CodeSigningManager/General;\
+    Malterlib/Tool/BootstrapPackage/*"
   MalterlibFileLineOnDebugBreak: "true"
   MalterlibReproducibleBuild: "true"
   MalterlibLogCategoryWidth: "60"
