@@ -1,0 +1,137 @@
+# Copyright © Unbroken AB
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+target:
+  name: "Malterlib Tool"
+  versionVarsPrefix: "ProductVersion"
+
+options:
+  static:
+    MalterlibSigning: 0
+    ProductVersionMajor: 1
+    ProductVersionMinor: 1
+    Malterlib_UseCachedEnvironment: false
+    Malterlib_UseUserSettings: false
+    MalterlibRepositoryHardReset: true
+    MalterlibStripSymbols: true
+    MalterlibDeploySymbols: false
+    MalterlibBuildShowProgress: false
+    EnableDebugConfig: false
+    EnableReleaseTestingConfig: false
+    EnableReleaseConfig: true
+  dynamic:
+    ProductVersionRevision:
+      type: int
+      default: 0
+      flags: [Hide, BuildCounter]
+    MalterlibCloud_VersionUploadToolName:
+      type: string
+      default: "MalterlibCloud"
+    Deploy:
+      type: bint
+      default: 0
+      flags: [DontUseLastBuildAsDefault]
+      description: "Uploads the build to the hosts in MalterlibCloud_VersionUploadHostsDefault"
+    MalterlibCloud_VersionUploadHostsDefault:
+      type: string
+      default: ""
+    Build_macOS:
+      type: bint
+      default: 1
+    Build_Linux:
+      type: bint
+      default: 1
+    Build_Windows:
+      type: bint
+      default: 1
+    Build_x64:
+      type: bint
+      default: 1
+    Build_x86:
+      type: bint
+      default: 1
+    Build_arm64:
+      type: bint
+      default: 1
+
+preStage:
+  commands:
+    - name: "Pre Build"
+      platform: any
+      executable: "bash"
+      parameters: ".Malterlib/BuildAutomation/Scripts/Prebuild.sh Malterlib MTool"
+
+stages:
+  - name: "Build"
+    commands:
+      - name: "Build MTool Windows x64"
+        platform: Windows
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool Windows x64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_Windows: "1"
+          Build_x64: "1"
+      - name: "Build MTool Windows arm64"
+        platform: Windows
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool Windows arm64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_Windows: "1"
+          Build_arm64: "1"
+      - name: "Build MTool macOS x64"
+        platform: macOS
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool macOS x64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_macOS: "1"
+          Build_x64: "1"
+      - name: "Build MTool macOS arm64"
+        platform: macOS
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool macOS arm64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_macOS: "1"
+          Build_arm64: "1"
+      - name: "Build MTool Linux x64"
+        platform: macOS
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool Linux x64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_Linux: "1"
+          Build_x64: "1"
+      - name: "Build MTool Linux arm64"
+        platform: macOS
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool Linux arm64 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_Linux: "1"
+          Build_arm64: "1"
+      - name: "Build MTool Linux x86"
+        platform: macOS
+        executable: "bash"
+        parameters: "Malterlib/Core/BuildScripts/BuildWorkspace.sh MTool Linux x86 Release"
+        aloneOnRunner: true
+        conditions:
+          Build_Linux: "1"
+          Build_x86: "1"
+  - name: "Deploy"
+    commands:
+      - name: "Deploy MTool to Version Manager"
+        platform: macOS
+        executable: "bash"
+        parameters: ".Malterlib/BuildAutomation/Scripts/DeployMTool.sh"
+        conditions:
+          Deploy: "1"
+
+postStage:
+  commands:
+    - name: "Post Build Clean"
+      platform: any
+      executable: "bash"
+      parameters: "Malterlib/Core/BuildScripts/Postbuild.sh MTool"
