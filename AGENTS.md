@@ -398,7 +398,7 @@ builds, so a tool can be built in Debug to debug it.
 
 - A module adds the target of a tool to `MalterlibHostTools`.
 - Tools are built in groups, such as the tools that use the same imports. A module defines a `Tool` target for a group
-  with `Property.HostToolsTargets` set to the targets of its tools and the files they deploy as `CommandLine_Outputs`.
+  with `Property.HostToolsTargets` set to the targets of its tools and `Property.HostToolsOutputs` to the files they deploy.
   In every build it generates `BuildSystem/HostTools` and runs
   `./mib build-target --output-directory BuildSystem/HostTools HostTools <Targets>`, which is a no-op when nothing has
   changed, and ninja reruns what uses a tool only when the tool changed.
@@ -409,6 +409,9 @@ builds, so a tool can be built in Debug to debug it.
   Visual Studio and Xcode generators, cannot replace the environment of a command, so the command unsets the other
   exported variables itself. A compiler given in the environment (`PlatformToolsetCompiler`) is copied, so a build whose
   only compiler is that one, as the training build of the LLVM distribution, builds its host tools with it.
+- With `MalterlibHostToolsDebugDirectory` set, the builds of host tools log their output, with every command ninja runs, to
+  `HostTools.log` in that directory, and fail when they leave out a file of `HostToolsOutputs`. CI sets it with
+  `MalterlibDebugHostTools`, to its artifacts.
 - Targets that run a tool depend on the target of its group and have the file of the tool among their inputs.
 - The groups build one at a time, in the ninja pool `HostToolsPool`, since they share one build directory.
 - Cross compiled builds run the tools of the host, so the targets of host tools only exist in that build system

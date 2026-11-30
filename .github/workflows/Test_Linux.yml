@@ -40,6 +40,8 @@ env:
   MalterlibTerminalWidth: "120"
   Malterlib_UseCachedEnvironment: "false"
   Malterlib_UseUserSettings: "false"
+  # Logs the builds of host tools to the artifacts and fails one that leaves out what it deploys
+  MalterlibDebugHostTools: "true"
   MalterlibRepositoryHardReset: "true"
   MalterlibPreBuildNoClean: "true"
   MalterlibPreBuildNoReBuild: "true"

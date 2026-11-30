@@ -17,6 +17,41 @@ df -h
 MalterlibDeployRoot="`MalterlibConvertPath \"$Deploy\"`"
 echo MalterlibDeployRoot: $MalterlibDeployRoot
 echo "DefaultRoot \"${MalterlibDeployRoot}\"" > BuildSystem/Default/PostCopy.MConfig
+
+# MalterlibDebugHostTools logs the builds of host tools to the artifacts, and fails one that leaves out what it deploys
+if [[ "${MalterlibDebugHostTools:-false}" == "true" ]]; then
+	export MalterlibHostToolsDebugDirectory="$Artifacts/HostTools"
+fi
+
+# What the builds of host tools ran with, for a build that failed
+CollectHostTools()
+{
+	local Destination="$Artifacts/HostToolsBuildSystem"
+	local HostTools="BuildSystem/HostTools"
+	[[ -d "$HostTools" ]] || return 0
+
+	mkdir -p "$Destination"
+	ls -laR "$HostTools/Binaries" > "$Destination/Binaries.txt" 2>&1 || true
+
+	local File
+	while IFS= read -r File; do
+		mkdir -p "$Destination/$(dirname "${File#$HostTools/}")"
+		cp "$File" "$Destination/${File#$HostTools/}" || true
+	done < <(find "$HostTools" -path "$HostTools/Binaries" -prune -o -type f \( -name "*.ninja" -o -name "*.MConfig" -o -name "*.sh" \) -print)
+
+	local BuildDir
+	while IFS= read -r BuildDir; do
+		mkdir -p "$Destination/NinjaLogs"
+		cp "$BuildDir/.ninja_log" "$Destination/NinjaLogs/$(echo "$BuildDir" | tr '/:' '__').ninja_log" || true
+	done < <(find "$HostTools" -name "build.ninja" -exec sed -n 's/^builddir = //p' {} + | sed 's/\$:/:/g' | sort -u)
+
+	local Script
+	while IFS= read -r Script; do
+		mkdir -p "$Destination/Scripts"
+		cp "$Script" "$Destination/Scripts/$(echo "$Script" | tr '/:' '__')" || true
+	done < <(find "$HostTools" -name "build.ninja" -exec grep -o -h -E '[^ |"]*/Generated/[^ ]*\.sh' {} + | sed 's/\$:/:/g' | sort -u)
+}
+
 echo ${SECONDS}s
 ./mib prebuild Malterlib Tests
 
@@ -27,6 +62,7 @@ while true; do
 	echo ${SECONDS}s
 	if ! ./mib build Tests "$BuildPlatform" "$BuildArchitecture" "$BuildConfiguration" ; then
 		echo Build failed
+		CollectHostTools
 		df -h
 		exit 1
 	fi
