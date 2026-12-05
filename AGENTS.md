@@ -263,6 +263,13 @@ preview. mib prints each repository as `<action> recommended for <from> -> <pin>
 When it is unclear which action keeps the right work, report what each side has with mib's recommendation and let the
 user choose.
 
+mib reports `Branch switch to '<branch>' refused` to preserve a manually checked out branch or detached HEAD.
+Ask the user before switching a sub-repository you didn't check out yourself. To use the current checkout, pass
+`--skip-update` (`Malterlib_SkipUpdate=true` for `./mib build` and `./mib build-target`). To switch, check out the
+expected branch by hand or run `./mib update-repos '--reconcile-checkout=<repo>:switch'`. If mib recommends reconciliation,
+use the steps above to compare the expected branch's tip (`<from>`) with the pin in the parent's `.MRepo` (`<pin>`).
+Pass any chosen `--reconcile` action in the same command.
+
 ### What Happens on Checkout
 mib installs a `post-checkout` hook in the root that runs `./mib update-repos` after `git checkout` or `git switch`
 there, so the sub-repositories follow the root's branch:
