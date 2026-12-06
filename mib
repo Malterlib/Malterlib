@@ -827,6 +827,22 @@ fi
 
 RetriedBootstrap="false"
 
+# A bootstrap update can make reconcile options match repositories the user has yet to review.
+function IgnoreReconcileOptionsOnRetry()
+{
+	local Argument
+	local Force=false
+	for Argument in "$@"; do
+		case "$Argument" in
+			--reconcile-force|--reconcile-force=true|--reconcile-force=1) Force=true ;;
+			--reconcile-force=*|--no-reconcile-force) Force=false ;;
+		esac
+	done
+	if [[ "$Force" == false ]]; then
+		export Malterlib_ReconcileNoOptions=true
+	fi
+}
+
 while true; do
 
 	function UpdateMTool()
@@ -980,6 +996,7 @@ while true; do
 				if [[ $MToolExit > 0 ]]; then
 					RetriedBootstrap="true"
 					echo MTool potentially updated, running bootstrap again
+					IgnoreReconcileOptionsOnRetry "$@"
 					BootstrapCore
 					continue
 				fi
@@ -1049,6 +1066,7 @@ while true; do
 				if [[ $MToolExit > 0 ]]; then
 					RetriedBootstrap="true"
 					echo MTool potentially updated, running bootstrap again
+					IgnoreReconcileOptionsOnRetry "$@"
 					BootstrapCore
 					continue
 				fi
