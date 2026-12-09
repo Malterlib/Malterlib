@@ -222,6 +222,26 @@ pre-commit hook, which refuses a commit whose added or changed lines are not for
 
 Fix what the hook reports instead of committing with `--no-verify`.
 
+#### Responding to Malterlib clang-tidy reports
+
+Before changing code for a `malterlib-<name>` report, read
+`External/llvm-project/clang-tools-extra/docs/clang-tidy/checks/malterlib/<name>.rst`.
+The documentation explains what the check can infer.
+`External/llvm-project/clang-tools-extra/docs/clang-tidy/MalterlibOptionsFile.rst` describes the shared options.
+
+Fix any defect the check found. If the code is correct, don't restructure it, copy data, slow it down or switch to
+`TCUnsafeFuture` just to silence the check.
+
+- Use an annotation from `Mib/Core/TidyAnnotations` when the check needs information about a particular declaration.
+  For example, `DMibKeepsArgument` tells the check that a function keeps a pointer, reference or view after returning.
+- Use `Malterlib/Core/ClangTidyOptions.yaml` for guarantees that hold across all matching declarations. For example,
+  `SafeCallees` matches unqualified function and type names. A type name can match an overloaded operator call or
+  object initialization, including aggregate initialization. Before adding a name, verify that every use the entry
+  marks safe keeps the closure alive until the callback finishes.
+- If neither approach can express why the code is correct, put
+  `// NOLINTNEXTLINE(malterlib-<name>): <why the code is correct>` above the line. Report the limitation to the
+  Malterlib organization in Favro. Include the check name, a minimal example and the reason the code is correct.
+
 ### Sub-Repositories
 A checkout is a tree of Git repositories that `mib` manages: the root, which is Malterlib itself or a product built on it,
 and the sub-repositories in `Malterlib/*`, `External/*` and `Binaries/*`, plus whatever a product adds. Run Git in the
@@ -613,6 +633,9 @@ State the constraint directly and as briefly as possible. Prefer present-tense e
 the code must have its current shape. Use `// ` for ordinary Malterlib comments, aligned with the code,
 and continue multiline explanations with `//`.
 
+Write plain, complete sentences. A maintainer should understand the comment from the code beside it
+without knowing the history of the change. Avoid shorthand and make clear what each pronoun refers to.
+
 For example, this excerpt from
 `Malterlib/Concurrency/Source/Actor/Malterlib_Concurrency_AsyncGeneratorPrivate.hpp` explains how
 the coroutine can become invalid. The condition alone does not convey those causes.
@@ -949,6 +972,13 @@ void fg_UseFlags()
 `EExecutionPriority` is absolute, and on Linux a thread cannot raise itself above what it inherits
 from its creator. Read `Documentation/ThreadPriority.md` before changing thread priorities, thread
 creation or the priority of Linux daemons.
+
+### Unix Permissions on Windows
+
+On Windows, `EFileAttrib_UnixAttributesValid` applies Unix permission bits through the file's access control list.
+Changing the owner or group with `CFile::fs_SetOwner` or `CFile::fs_SetGroup` can also change access.
+Read `Documentation/WindowsUnixPermissions.md` before changing permissions or sharing files between elevated and
+unelevated processes. An executable can opt out with `MalterlibWindowsUnixPermissions false`.
 
 ## Platform-Specific Implementation
 
@@ -3078,14 +3108,15 @@ auto Functor = g_ActorFunctor
 ```cpp
 // Ensure an actor is destroyed even if the coroutine exits early
 TCActor<CFileTransferSend> Upload = fg_ConstructActor<CFileTransferSend>(_Path);
-co_await fg_AsyncDestroy(Upload); // Schedule destruction when co-routine goes out of scope
+auto DestroyUpload = co_await fg_AsyncDestroy(Upload);
 
-// Destroy by value (functor/lambda) after use
-co_await fg_AsyncDestroy
+// The caller's AsyncResult may go out of scope while cleanup is suspended.
+auto DestroyResult = co_await fg_AsyncDestroy
 	(
-		[&AsyncResult]() -> TCFuture<void>
+		[&]() -> TCFuture<void>
 		{
-			co_await fg_Move(AsyncResult).f_Destroy();
+			auto ToDestroy = fg_Move(AsyncResult);
+			co_await fg_Move(ToDestroy).f_Destroy();
 			co_return {};
 		}
 	)
@@ -3096,7 +3127,7 @@ TCFuture<void> f_Process(CStr _Key)
 {
 	CValue *pValue = nullptr;
 
-	co_await fg_OnResume
+	auto OnResume = co_await fg_OnResume
 		(
 			[&]() -> CExceptionPointer
 			{
@@ -3115,7 +3146,13 @@ TCFuture<void> f_Process(CStr _Key)
 ```
 
 - Use the `fg_AsyncDestroy` helper instead of manual `g_OnScopeExit` plumbing when an actor/functor needs structured teardown.
-- Schedule the helper before the first suspension and capture by reference only while the cleanup body stays before its first real suspension. `co_await ECoroutineFlag_CaptureExceptions` does not suspend, so captured references are still safe across that await. After the first actual suspension point of the cleanup function the references WILL be invalid, so copy or move anything needed into locals before that point.
+- Store the result of `co_await fg_AsyncDestroy(...)` in a local variable. When the variable goes out of scope,
+  its destructor starts cleanup and registers the resulting future with the coroutine. Discarding the result starts
+  cleanup at the end of the statement. Keep the variable in the coroutine that awaited the helper and declare it
+  after the objects it references.
+- A cleanup coroutine can outlive the caller's local variables. Before cleanup first suspends, copy or move any
+  values it will still need from those variables into its own locals. `co_await ECoroutineFlag_CaptureExceptions`
+  does not suspend.
 - These helpers schedule destruction on the owning actor.
 - An actor destroys a dispatched function and its captures after the function's result has resumed the caller. When the
   captures must be gone before the coroutine returns, as a copy of something the caller destroys afterwards, use `auto
@@ -3124,9 +3161,23 @@ TCFuture<void> f_Process(CStr _Key)
   checkout only after that call. It covers what the coroutine dispatched and awaited, not a dispatched coroutine that
   moves on to another actor. Sham actors, as `fg_ThisConcurrentActor()`, pick a real actor for each call and direct call
   actors run calls on the caller's thread, so they are refused.
-- Pair `fg_OnResume` with any pointer captures when the coroutine is going to suspend before dereferencing actor-owned data. While the coroutine is cancelled if the actor dies, other actor calls can mutate or erase those structures during the suspension, so re-validation on resume avoids stale references.
+- Use `fg_OnResume` to check a condition that can change while a coroutine is suspended. For example, another actor
+  call can erase an entry, so look up the entry again before using a pointer to it.
+- `co_await fg_OnResume(...)` runs the check immediately. Keep the returned scope in a local variable to repeat the
+  check whenever the coroutine resumes. Discarding the scope leaves only the initial check.
+- The check runs synchronously and must never throw. The framework calls it from a `noexcept` function on resume.
+  Return a null `CExceptionPointer` to continue or an exception to end execution. For a coroutine returning
+  `TCFuture<T>`, the check can also return a `TCAsyncResult<T>`. An unset result lets execution continue. A set
+  result ends execution. The caller receives the check's value or error after registered asynchronous cleanup.
+  A cleanup error replaces a value or is combined with the check's error.
+- When a check ends the coroutine on resume, the coroutine skips everything after the suspended `co_await`, including
+  code outside the check's scope. Put cleanup that must run even on an initial failure in an `fg_AsyncDestroy` guard
+  before the first check. End the check's scope before any later awaits that should run without it.
 
 ## Local Command Sessions
+
+Set `MalterlibDistributedAppLocalSocketPrefix` to place the command-line sockets outside the app root. Read
+`Documentation/LocalSockets.md` before using it or changing the socket paths.
 
 For local command-line control, register for standard input before calling
 `f_RegisterForScreenChange`. Keep a stdin subscription alive while resize notifications
@@ -3204,7 +3255,29 @@ m_Value = Result;
 
 ### Error Handling with Coroutines
 
+If an exception escapes a `TCFuture` coroutine without a matching capture, the process can terminate.
+Return errors with `co_return DMibErrorInstance(...)` or let a failed `co_await` propagate its error.
+
+To capture exceptions throughout the coroutine, start it with `co_await ECoroutineFlag_CaptureExceptions;`.
+Use `ECoroutineFlag_CaptureMalterlibExceptions` instead if only Malterlib exceptions should become error results.
+
+Without capture, the following call can terminate the process if `f_ToString` throws.
+
 ```cpp
+CStr ExtraInfo = Version.m_ExtraInfo.f_ToString(nullptr);
+```
+
+To capture exceptions just for that call, keep a capture scope alive around it. If `f_ToString` throws,
+the caller receives an error. The `%` expression adds context to exceptions derived from `CExceptionBase`
+and passes other exceptions through unchanged.
+
+```cpp
+CStr ExtraInfo;
+{
+	auto CaptureScope = co_await (g_CaptureExceptions % "Error encoding extra info");
+	ExtraInfo = Version.m_ExtraInfo.f_ToString(nullptr);
+}
+
 // INCORRECT: co_await in catch block (compilation error)
 try
 {
@@ -3297,6 +3370,7 @@ MalterlibConcurrency_DebugSubscriptions true    // Subscription logging
 9. **Deadlocks**: Avoid circular actor dependencies
 10. **co_await in catch blocks**: Cannot use `co_await` in catch handlers - use `g_CaptureExceptions` instead
 11. **Exception message operator precedence**: When using `% "message"` with `co_await`, parenthesize properly: `co_await ((...) % "message")`
+12. **Uncaught exceptions** can terminate the process. Use a matching capture scope or coroutine flag around code that can throw.
 
 ## Advanced Features
 
