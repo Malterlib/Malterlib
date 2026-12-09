@@ -298,5 +298,16 @@ if [[ "$BuildPlatform" == "Windows" ]] && [[ "$MalterlibDeploySymbols" == "true"
 	export MalterlibDeploySymbolsPath="`MalterlibConvertPath \"$RootDir/Symbols\"`"
 fi
 
+# The caches restore repositories with new inodes and change times, so their indexes no longer match their files. When a
+# cache was made on another branch, mib's hard reset switches the branch with checkout -f, which then writes every file
+# again, and downloads every LFS file again. Refreshed indexes let it keep the files that are unchanged.
+for Repository in Binaries/Malterlib/*/* Binaries/MalterlibSDK/Linux/*/* External/llvm-project
+do
+	if [[ -e "$Repository/.git" && ! -L "$Repository" ]]; then
+		git -C "$Repository" update-index -q --refresh >/dev/null 2>&1 &
+	fi
+done
+wait
+
 echo ${SECONDS}s
 ./mib update-repos
