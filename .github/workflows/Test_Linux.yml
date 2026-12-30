@@ -465,6 +465,7 @@ jobs:
             sudo chmod -R u+rwX "$DumpDirectory"
           fi
         done
+    # A program that is killed while it starts can leave behind the TestAccessRights file it checked the directory with.
     - uses: actions/upload-artifact@v7
       id: crash_dumps
       if: always()
@@ -473,6 +474,8 @@ jobs:
         path: |
           CrashDumps
           /Deploy/CrashDumps
+          !CrashDumps/TestAccessRights.*
+          !/Deploy/CrashDumps/TestAccessRights.*
         if-no-files-found: ignore
     - name: Fail if crash dumps were produced
       if: always() && steps.crash_dumps.outputs.artifact-id != ''

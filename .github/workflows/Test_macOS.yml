@@ -182,12 +182,15 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" /opt/Deploy/CrashDumps
           sudo chmod -R u+rwX /opt/Deploy/CrashDumps
         fi
+    # A program that is killed while it starts can leave behind the TestAccessRights file it checked the directory with.
     - uses: actions/upload-artifact@v7
       id: crash_dumps
       if: always()
       with:
         name: CrashDumps ${{ inputs.platform }} ${{ inputs.architecture }} ${{ inputs.configuration }} ${{ inputs.sanitizer }} ${{ matrix.display_os }}
-        path: /opt/Deploy/CrashDumps
+        path: |
+          /opt/Deploy/CrashDumps
+          !/opt/Deploy/CrashDumps/TestAccessRights.*
         if-no-files-found: ignore
     - name: Fail if crash dumps were produced
       if: always() && steps.crash_dumps.outputs.artifact-id != ''
