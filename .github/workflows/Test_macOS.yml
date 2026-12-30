@@ -65,7 +65,7 @@ jobs:
   build:
     name: Build
     runs-on: ${{ inputs.architecture == 'arm64' && 'xcode-27' || 'macos-26-intel' }}
-    timeout-minutes: 240
+    timeout-minutes: 330
     env:
       BuildPlatform: ${{ inputs.platform }}
       BuildArchitecture: ${{ inputs.architecture }}
