@@ -20,8 +20,15 @@ if ! which npm; then
   brew install npm --quiet
 fi
 
-# Homebrew builds current PostgreSQL formulae from source on Intel. The tests on master run without PostgreSQL.
-if [[ "$(uname -m)" != "x86_64" ]]; then
+# Homebrew builds current PostgreSQL formulae from source on Intel, which takes about an hour
+if [[ "$(uname -m)" == "x86_64" ]]; then
+  PostgresArchive="$RUNNER_TEMP/postgresql-binaries.zip"
+  PostgresRoot="$RUNNER_TEMP/postgresql-binaries"
+  curl --fail --location --retry 3 --silent --show-error --output "$PostgresArchive" \
+    "https://get.enterprisedb.com/postgresql/postgresql-18.4-1-osx-binaries.zip"
+  unzip -q -o "$PostgresArchive" 'pgsql/bin/*' 'pgsql/lib/*' 'pgsql/share/*' -d "$PostgresRoot"
+  PostgresBin="$PostgresRoot/pgsql/bin"
+else
   PostgresBin=""
   for Formula in postgresql@18 postgresql@17 postgresql@16 postgresql@15 postgresql; do
     Candidate="$(brew --prefix "$Formula" 2>/dev/null || true)/bin"
@@ -34,10 +41,10 @@ if [[ "$(uname -m)" != "x86_64" ]]; then
     brew install postgresql@17 --quiet
     PostgresBin="$(brew --prefix postgresql@17)/bin"
   fi
-  export PATH="$PostgresBin:$PATH"
-  initdb --version
-  pg_ctl --version
 fi
+export PATH="$PostgresBin:$PATH"
+initdb --version
+pg_ctl --version
 
 source "$(dirname "${BASH_SOURCE[0]}")/Install_P4d.sh"
 InstallP4d /usr/local/bin sudo
