@@ -644,6 +644,387 @@ function DownloadPrivateGithubAsset
 	curl -LJo "$4" --no-progress-meter -H "Authorization: token $GitHubApiToken" -H 'Accept: application/octet-stream' "$ApiRepoRoot/releases/assets/$id"
 }
 
+# Copies of the PEM roots listed in MalterlibBootstrapSignatureCAs, MalterlibBootstrapPostQuantumCAs and MalterlibBootstrapTimestampCAs.
+# An empty MalterlibReleaseCAs disables download verification. Fill in both signing roots only after signed packages are published.
+MalterlibReleaseCAs=''
+MalterlibPostQuantumCAs=''
+MalterlibTimestampCAs='
+-----BEGIN CERTIFICATE-----
+MIIFkDCCA3igAwIBAgIQBZsbV56OITLiOQe9p3d1XDANBgkqhkiG9w0BAQwFADBi
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMSEwHwYDVQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3Qg
+RzQwHhcNMTMwODAxMTIwMDAwWhcNMzgwMTE1MTIwMDAwWjBiMQswCQYDVQQGEwJV
+UzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQu
+Y29tMSEwHwYDVQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3QgRzQwggIiMA0GCSqG
+SIb3DQEBAQUAA4ICDwAwggIKAoICAQC/5pBzaN675F1KPDAiMGkz7MKnJS7JIT3y
+ithZwuEppz1Yq3aaza57G4QNxDAf8xukOBbrVsaXbR2rsnnyyhHS5F/WBTxSD1If
+xp4VpX6+n6lXFllVcq9ok3DCsrp1mWpzMpTREEQQLt+C8weE5nQ7bXHiLQwb7iDV
+ySAdYyktzuxeTsiT+CFhmzTrBcZe7FsavOvJz82sNEBfsXpm7nfISKhmV1efVFiO
+DCu3T6cw2Vbuyntd463JT17lNecxy9qTXtyOj4DatpGYQJB5w3jHtrHEtWoYOAMQ
+jdjUN6QuBX2I9YI+EJFwq1WCQTLX2wRzKm6RAXwhTNS8rhsDdV14Ztk6MUSaM0C/
+CNdaSaTC5qmgZ92kJ7yhTzm1EVgX9yRcRo9k98FpiHaYdj1ZXUJ2h4mXaXpI8OCi
+EhtmmnTK3kse5w5jrubU75KSOp493ADkRSWJtppEGSt+wJS00mFt6zPZxd9LBADM
+fRyVw4/3IbKyEbe7f/LVjHAsQWCqsWMYRJUadmJ+9oCw++hkpjPRiQfhvbfmQ6QY
+uKZ3AeEPlAwhHbJUKSWJbOUOUlFHdL4mrLZBdd56rF+NP8m800ERElvlEFDrMcXK
+chYiCd98THU/Y+whX8QgUWtvsauGi0/C1kVfnSD8oR7FwI+isX4KJpn15GkvmB0t
+9dmpsh3lGwIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIB
+hjAdBgNVHQ4EFgQU7NfjgtJxXWRM3y5nP+e6mK4cD08wDQYJKoZIhvcNAQEMBQAD
+ggIBALth2X2pbL4XxJEbw6GiAI3jZGgPVs93rnD5/ZpKmbnJeFwMDF/k5hQpVgs2
+SV1EY+CtnJYYZhsjDT156W1r1lT40jzBQ0CuHVD1UvyQO7uYmWlrx8GnqGikJ9yd
++SeuMIW59mdNOj6PWTkiU0TryF0Dyu1Qen1iIQqAyHNm0aAFYF/opbSnr6j3bTWc
+fFqK1qI4mfN4i/RN0iAL3gTujJtHgXINwBQy7zBZLq7gcfJW5GqXb5JQbZaNaHqa
+sjYUegbyJLkJEVDXCLG4iXqEI2FCKeWjzaIgQdfRnGTZ6iahixTXTBmyUEFxPT9N
+cCOGDErcgdLMMpSEDQgJlxxPwO5rIHQw0uA5NBCFIRUBCOhVMt5xSdkoF1BN5r5N
+0XWs0Mr7QbhDparTwwVETyw2m+L64kW4I1NsBm9nVX9GtUw/bihaeSbSpKhil9Ie
+4u1Ki7wb/UdKDd9nZn6yW0HQO+T0O/QEY+nvwlQAUaCKKsnOeMzV6ocEGLPOr0mI
+r/OSmbaz5mEP0oUA51Aa5BuVnRmhuZyxm7EAHu/QD09CbMkKvO5D+jpxpchNJqU1
+/YldvIViHTLSoCtU7ZpXwdv6EM8Zt4tKG48BtieVU+i2iW1bvGjUI+iLUaJW+fCm
+gKDWHrO8Dw9TdSmq6hN35N6MgSGtBxBHEa2HPQfRdbzP82Z+
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIIFejCCA2KgAwIBAgIQeD0FbPqDLn5p+FYidp8CuTANBgkqhkiG9w0BAQwFADBX
+MQswCQYDVQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMS4wLAYDVQQD
+EyVTZWN0aWdvIFB1YmxpYyBUaW1lIFN0YW1waW5nIFJvb3QgUjQ2MB4XDTIxMDMy
+MjAwMDAwMFoXDTQ2MDMyMTIzNTk1OVowVzELMAkGA1UEBhMCR0IxGDAWBgNVBAoT
+D1NlY3RpZ28gTGltaXRlZDEuMCwGA1UEAxMlU2VjdGlnbyBQdWJsaWMgVGltZSBT
+dGFtcGluZyBSb290IFI0NjCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIB
+AIid2LlFZ50d3ei5JoGaVFTAfEkFm8xaFQ/ZlBBEtEFAgXcUmanU5HYsyAhTXiDQ
+kiUvpVdYqZ1uYoZEMgtHES1l1Cc6HaqZzEbOOp6YiTx63ywTon434aXVydmhx7Dx
+4IBrAou7hNGsKioIBPy5GMN7KmgYmuu4f92sKKjbxqohUSfjk1mJlAjthgF7Hjx4
+vvyVDQGsd5KarLW5d73E3ThobSkob2SL48LpUR/O627pDchxll+bTSv1gASn/hp6
+IuHJorEu6EopoB1CNFp/+HpTXeNARXUmdRMKbnXWflq+/g36NJXB35ZvxQw6zid6
+1qmrlD/IbKJA6COw/8lFSPQwBP1ityZdwuCysCKZ9ZjczMqbUcLFyq6KdOpuzVDR
+3ZUwxDKL1wCAxgL2Mpz7eZbrb/JWXiOcNzDpQsmwGQ6Stw8tTCqPumhLRPb7YkzM
+8/6NnWH3T9ClmcGSF22LEyJYNWCHrQqYubNeKolzqUbCqhSqmr/UdUeb49zYHr7A
+LL8bAJyPDmubNqMtuaobKASBqP84uhqcRY/pjnYd+V5/dcu9ieERjiRKKsxCG1t6
+tG9oj7liwPddXEcYGOUiWLm742st50jGwTzxbMpepmOP1mLnJskvZaN5e45NuzAH
+teORlsSuDt5t4BBRCJL+5EZnnw0ezntk9R8QJyAkL6/bAgMBAAGjQjBAMB0GA1Ud
+DgQWBBT2d2rdP/0BE/8WoWyCAi/QCj0UJTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0T
+AQH/BAUwAwEB/zANBgkqhkiG9w0BAQwFAAOCAgEACv68sZqZvmHk7JoU7AfTEZ7b
+X45u40OrLX/6vzHQAwDg1TB00bWbiwj+7+we60BP8AMsw1h5NCXWxeyvrEVC54Mi
+rwVrcF6SFGjRwRoelRuiaZ5FDO4oWhaePjZx3/jkQ7j653CA5WscYqlneLXBEZiY
+o6rRNqnsZHZTQ606mlkNpsy3TFMADv5whZmilVEZ83OvydfH2DNL3FTkpZG7+lHS
+1DFHMSUB5UtSSeSRg2UWTXwU5oObGjFk/35fC/dlF+nJIXdqsw0TZSS86bi5GRCJ
+VjqjnkpZ0Jut7ucEv4PNOIU8ijkMRj17QPjHMtdy+WxBDDSdas/UFTVB/GF+Fofn
+OD3iZ4tXxFjPU3EWRcMWx8fcGyzlBfcjeoPNbNC7wfyV9Qkzfk2Bd48jGxG7OThY
+Wolc56vmBHqDEfguDwYc9AeWirMVRDi+WYlsktzAEObiFoPqs+LWU5q7+Q1+nEcs
+tNuDIedeBRcHmtjL2hV3luuEWwDSnRhSjhPLPXzqpJ1rG3r4yqm1NjKg5A5QO9Az
+veHqRQldluTSKuu96oPEPusL2oF+4MxkJ+SQMGFWTw/PNCblUN8GXeL5+mR20diP
+5LiJMq8U3IpM/0Q7OFFQ+lXuYFIuDvUprWBPsp5La2WhL2+iLVVXItSl7up5yQqX
+XftzTXTX48FRiJ6PA9o=
+-----END CERTIFICATE-----
+'
+
+BootstrapContents="MToolBootstrapPackage.bound.json"
+
+function IsCompleteBootstrap()
+{
+	[ -e "$1/Bootstrap.version" ] && [ -e "$1/MTool" ] && [ -e "$1/mib" ]
+}
+
+function BootstrapInstalled()
+{
+	IsCompleteBootstrap "$MalterlibBootstrapBinariesPath"
+}
+
+function BootstrapRejected()
+{
+	OutputError "Cannot bootstrap Malterlib: $*" >&2
+	if [ -s "$BootstrapWorkDir/errors" ]; then
+		cat "$BootstrapWorkDir/errors" >&2
+	fi
+	exit 1
+}
+
+# Keep the system trust store out of bootstrap verification.
+function BootstrapOpenSSL()
+{
+	(cd "$BootstrapWorkDir" && SSL_CERT_DIR=none SSL_CERT_FILE=empty openssl "$@" 2> errors)
+}
+
+function BootstrapDigest()
+{
+	(cd "$1" && openssl dgst -sha512 "$2") | tr -d '\r' | sed 's/.*[ =]//'
+}
+
+function BootstrapTar()
+{
+	if [[ "$MalterlibPlatform" == "macOS" ]]; then
+		/usr/bin/tar "$@"
+	else
+		tar --force-local "$@"
+	fi
+}
+
+function BootstrapExtract()
+{
+	local Directory="$1"
+	shift
+
+	# The signature does not cover archive metadata, which tar can otherwise restore when running as root.
+	local Options=(--no-same-permissions)
+	if [[ "$MalterlibPlatform" == "macOS" ]]; then
+		Options+=(--no-acls --no-fflags --no-xattrs --no-mac-metadata)
+	fi
+	BootstrapTar -x -m -o "${Options[@]}" -f "$BootstrapArchive" -C "$Directory" -- "$@" 2> "$BootstrapWorkDir/errors" || BootstrapRejected "Cannot extract the bootstrap archive"
+
+	local File
+	for File in "$@"; do
+		if [ -L "$Directory/$File" ] || ! [ -f "$Directory/$File" ]; then
+			BootstrapRejected "'$File' must be a regular file"
+		fi
+	done
+}
+
+# BootstrapEntries contains sorted names, with symbolic links written as "name -> target".
+function ReadBootstrapEntries()
+{
+	# Include metadata entries that macOS hides but other tar implementations list as files.
+	local Options=()
+	if [[ "$MalterlibPlatform" == "macOS" ]]; then
+		Options=(--options '!mac-ext')
+	fi
+
+	BootstrapTar ${Options[@]+"${Options[@]}"} -tf "$BootstrapArchive" > "$BootstrapWorkDir/names" 2> "$BootstrapWorkDir/errors" || BootstrapRejected "Cannot list the bootstrap archive"
+	BootstrapTar ${Options[@]+"${Options[@]}"} -tvf "$BootstrapArchive" > "$BootstrapWorkDir/details" 2> "$BootstrapWorkDir/errors" || BootstrapRejected "Cannot list the bootstrap archive"
+
+	local NamePattern='^[A-Za-z0-9_][A-Za-z0-9._-]*$'
+	local Name Detail Target
+	BootstrapEntries=""
+	while IFS= read -r Name <&3; do
+		IFS= read -r Detail <&4 || BootstrapRejected "Cannot match archive names to entry details"
+		if ! [[ "$Name" =~ $NamePattern ]]; then
+			BootstrapRejected "Invalid bootstrap entry name '$Name'"
+		fi
+
+		if [[ "$Detail" == -*" $Name" ]] && [[ "$Detail" != *" link to "* ]]; then
+			BootstrapEntries+="$Name"$'\n'
+		elif [[ "$Detail" == l*" $Name -> "* ]]; then
+			Target="${Detail#*" $Name -> "}"
+			BootstrapEntries+="$Name -> $Target"$'\n'
+		else
+			BootstrapRejected "'$Name' must be a regular file or a symbolic link"
+		fi
+	done 3< "$BootstrapWorkDir/names" 4< "$BootstrapWorkDir/details"
+
+	BootstrapEntries=$(printf '%s' "$BootstrapEntries" | sort)
+	if [[ $(sort "$BootstrapWorkDir/names" | uniq -d) != "" ]]; then
+		BootstrapRejected "The archive contains duplicate entry names"
+	fi
+}
+
+function CheckBootstrapCertificate()
+{
+	local Text Usage ExtendedUsage
+	Text=$(BootstrapOpenSSL x509 -in "$1" -noout -text | tr -d '\r' | sed 's/^ *//') || BootstrapRejected "Cannot read certificate '$1'"
+	Usage=$(echo "$Text" | sed -n '/^X509v3 Key Usage:/{n;p;}')
+	ExtendedUsage=$(echo "$Text" | sed -n '/^X509v3 Extended Key Usage:/{n;p;}')
+	if [[ ", $Usage," != *", Digital Signature,"* ]]; then
+		BootstrapRejected "Certificate '$1' lacks the Digital Signature key usage"
+	fi
+	if [[ ", $ExtendedUsage," != *", Code Signing,"* ]]; then
+		BootstrapRejected "Certificate '$1' lacks the Code Signing extended key usage"
+	fi
+	if ! grep -qxF -e "$2" <<< "$Text"; then
+		BootstrapRejected "Certificate '$1' must specify '$2'"
+	fi
+}
+
+# Check the certificate chains at the time recorded in the verified timestamp.
+function VerifyBootstrapSignature()
+{
+	local Version PostQuantum=false
+	Version=$(openssl version) || BootstrapRejected "Cannot run openssl to verify the package"
+	if [[ "$Version" =~ ^OpenSSL\ ([0-9]+)\.([0-9]+) ]]; then
+		if (( BASH_REMATCH[1] > 3 || (BASH_REMATCH[1] == 3 && BASH_REMATCH[2] >= 5) )); then
+			PostQuantum=true
+		fi
+	elif ! [[ "$Version" =~ ^LibreSSL\ [0-9] ]]; then
+		BootstrapRejected "Unrecognized openssl version '$Version'"
+	fi
+
+	mkdir "$BootstrapWorkDir/none"
+	: > "$BootstrapWorkDir/empty"
+	echo "$MalterlibReleaseCAs" > "$BootstrapWorkDir/release.pem"
+	echo "$MalterlibPostQuantumCAs" > "$BootstrapWorkDir/postquantum.pem"
+	echo "$MalterlibTimestampCAs" > "$BootstrapWorkDir/timestamp.pem"
+
+	local File="$BootstrapContents"
+
+	# Verify the token signature first. The signer chain needs the time from the token.
+	BootstrapOpenSSL cms -verify -inform DER -in "$File.tst" -noverify -binary -signer signer.pem -out token > /dev/null || BootstrapRejected "Cannot verify the timestamp signature"
+	if [[ $(grep -c 'BEGIN CERTIFICATE' "$BootstrapWorkDir/signer.pem") != 1 ]]; then
+		BootstrapRejected "The timestamp must have exactly one signer"
+	fi
+	BootstrapOpenSSL pkcs7 -inform DER -in "$File.tst" -print_certs -out chain.pem || BootstrapRejected "Cannot read the timestamp certificates"
+
+	local Token Stamped Time Epoch
+	Token=$(BootstrapOpenSSL ts -reply -token_in -in "$File.tst" -text | tr -d '\r') || BootstrapRejected "Cannot read the timestamp token"
+	Stamped=$(echo "$Token" | sed -n 's/^ *[0-9a-f]\{4\} - \(.\{48\}\).*/\1/p' | tr -d ' \n-')
+	if [[ "$Token" != *"Hash Algorithm: sha512"* ]] || [[ "$Stamped" == "" ]] || [[ "$Stamped" != $(BootstrapDigest "$BootstrapWorkDir" "$File.sig") ]]; then
+		BootstrapRejected "The timestamp must cover the SHA-512 digest of the classical signature"
+	fi
+	Time=$(echo "$Token" | sed -n -e 's/\.[0-9]*//' -e 's/^Time stamp: //p') # Some timestamp services include fractional seconds.
+	if [[ "$MalterlibPlatform" == "macOS" ]]; then
+		Epoch=$(/bin/date -j -u -f '%b %d %T %Y %Z' "$Time" +%s) || BootstrapRejected "Cannot parse timestamp '$Time'"
+	else
+		Epoch=$(date -u -d "$Time" +%s) || BootstrapRejected "Cannot parse timestamp '$Time'"
+	fi
+	if ! [[ "$Epoch" =~ ^[0-9]+$ ]]; then
+		BootstrapRejected "Cannot parse timestamp '$Time'"
+	fi
+	BootstrapOpenSSL verify -attime "$Epoch" -purpose timestampsign -CAfile timestamp.pem -untrusted chain.pem signer.pem > /dev/null \
+		|| BootstrapRejected "The timestamp is not from a trusted timestamp service"
+
+	BootstrapOpenSSL verify -attime "$Epoch" -CAfile release.pem "$File.crt" > /dev/null || BootstrapRejected "The package is not signed with a trusted certificate"
+	CheckBootstrapCertificate "$File.crt" "ASN1 OID: secp521r1"
+	BootstrapOpenSSL x509 -in "$File.crt" -noout -pubkey > "$BootstrapWorkDir/key.pem" || BootstrapRejected "Cannot extract the classical public key"
+	BootstrapOpenSSL dgst -sha512 -verify key.pem -signature "$File.sig" "$File" > /dev/null || BootstrapRejected "The classical signature on the file list is invalid"
+
+	if [[ "$PostQuantum" == "false" ]]; then
+		echo "Verified the classical signature and timestamp. $Version can't verify the post-quantum signature. This requires OpenSSL 3.5 or later."
+		return
+	fi
+
+	# The post-quantum signature also covers the classical certificate, signature and timestamp.
+	BootstrapOpenSSL verify -partial_chain -attime "$Epoch" -CAfile postquantum.pem "$File.pq.crt" > /dev/null \
+		|| BootstrapRejected "The package is not signed with a trusted post-quantum certificate"
+	CheckBootstrapCertificate "$File.pq.crt" "Public Key Algorithm: ML-DSA-87"
+	BootstrapOpenSSL x509 -in "$File.pq.crt" -noout -pubkey > "$BootstrapWorkDir/pqkey.pem" || BootstrapRejected "Cannot extract the post-quantum public key"
+	printf 'Malterlib post-quantum code signature 1\nFormat: Detached\nContent: %s\nCertificate: %s\nSignature: %s\nTimestampToken: %s\n' \
+		"$(BootstrapDigest "$BootstrapWorkDir" "$File")" \
+		"$(BootstrapDigest "$BootstrapWorkDir" "$File.crt")" \
+		"$(BootstrapDigest "$BootstrapWorkDir" "$File.sig")" \
+		"$(BootstrapDigest "$BootstrapWorkDir" "$File.tst")" \
+		> "$BootstrapWorkDir/message"
+	BootstrapOpenSSL pkeyutl -verify -rawin -in message -sigfile "$File.pq.sig" -pubin -inkey pqkey.pem > /dev/null || BootstrapRejected "Invalid post-quantum signature on the file list"
+	echo "Verified both signatures on the bootstrap file list."
+}
+
+# Read the fixed layout from prepare-release-package only after verifying the file list.
+function ReadBootstrapContents()
+{
+	local Lines=() Line
+	while IFS= read -r Line; do
+		Lines+=("$Line")
+	done < "$BootstrapWorkDir/$BootstrapContents"
+
+	local Expected iLine=0
+	for Expected in '{' "	\"BootstrapVersion\": \"$BootstrapVersion\"," "	\"Platform\": \"$MalterlibPlatform\"," "	\"Architecture\": \"$MalterlibArch\"," '	"Files": {'; do
+		if [[ "${Lines[$iLine]}" != "$Expected" ]]; then
+			BootstrapRejected "The signed file list has the wrong layout or does not specify bootstrap version $BootstrapVersion for $MalterlibPlatform $MalterlibArch."
+		fi
+		iLine=$((iLine + 1))
+	done
+
+	local FilePattern='^		"([A-Za-z0-9_][A-Za-z0-9._-]*)": "([0-9a-f]{128})",?$'
+	BootstrapFiles=()
+	BootstrapDigests=()
+	while [[ "${Lines[$iLine]}" =~ $FilePattern ]]; do
+		BootstrapFiles+=("${BASH_REMATCH[1]}")
+		BootstrapDigests+=("${BASH_REMATCH[2]}")
+		iLine=$((iLine + 1))
+	done
+
+	if [[ "${Lines[$iLine]}" != '	},' ]] || [[ "${Lines[$((iLine + 1))]}" != '	"Aliases": {' ]]; then
+		BootstrapRejected "Cannot parse the signed file list"
+	fi
+	iLine=$((iLine + 2))
+
+	local LinkPattern='^		"([A-Za-z0-9_][A-Za-z0-9._-]*)": "([A-Za-z0-9_][A-Za-z0-9._-]*)",?$'
+	BootstrapLinks=()
+	BootstrapTargets=()
+	while [[ "${Lines[$iLine]}" =~ $LinkPattern ]]; do
+		BootstrapLinks+=("${BASH_REMATCH[1]}")
+		BootstrapTargets+=("${BASH_REMATCH[2]}")
+		iLine=$((iLine + 1))
+	done
+
+	if [[ "${Lines[$iLine]}" != '	}' ]] || [[ "${Lines[$((iLine + 1))]}" != '}' ]] || (( ${#Lines[@]} != iLine + 2 )); then
+		BootstrapRejected "Cannot parse the signed file list"
+	fi
+}
+
+function InstallVerifiedBootstrap()
+{
+	local LC_ALL=C
+	export LC_ALL
+
+	BootstrapArchive="$1"
+	BootstrapWorkDir=`mktemp -d`
+	mkdir -p "$HOME/.Malterlib/bootstrap"
+	# Stage on the destination file system so a single rename publishes the complete installation.
+	BootstrapStageDir=`mktemp -d "$HOME/.Malterlib/bootstrap/.install.XXXXXX"`
+	trap 'rm -rf "$BootstrapWorkDir" "$BootstrapStageDir"' EXIT
+
+	ReadBootstrapEntries
+
+	local SignedFiles=("$BootstrapContents") Suffix
+	for Suffix in sig crt tst pq.sig pq.crt; do
+		SignedFiles+=("$BootstrapContents.$Suffix")
+	done
+	local File
+	for File in "${SignedFiles[@]}"; do
+		if ! grep -qxF -e "$File" <<< "$BootstrapEntries"; then
+			BootstrapRejected "The package is missing '$File'"
+		fi
+	done
+	BootstrapExtract "$BootstrapWorkDir" "${SignedFiles[@]}"
+
+	VerifyBootstrapSignature
+	ReadBootstrapContents
+
+	local Expected i
+	Expected=$(
+		printf '%s\n' "${SignedFiles[@]}" "${BootstrapFiles[@]}"
+		for (( i = 0; i < ${#BootstrapLinks[@]}; ++i )); do
+			echo "${BootstrapLinks[$i]} -> ${BootstrapTargets[$i]}"
+		done
+	)
+	Expected=$(echo "$Expected" | sort)
+	if [[ "$BootstrapEntries" != "$Expected" ]]; then
+		diff <(echo "$Expected") <(echo "$BootstrapEntries") > "$BootstrapWorkDir/errors" || true
+		BootstrapRejected "The archive entries differ from the signed file list"
+	fi
+
+	local Stage="$BootstrapStageDir/$BootstrapVersion"
+	mkdir "$Stage"
+	BootstrapExtract "$Stage" "${BootstrapFiles[@]}"
+	for (( i = 0; i < ${#BootstrapFiles[@]}; ++i )); do
+		File="${BootstrapFiles[$i]}"
+		if [[ $(BootstrapDigest "$Stage" "$File") != "${BootstrapDigests[$i]}" ]]; then
+			BootstrapRejected "The SHA-512 digest of '$File' differs from the signed digest"
+		fi
+		case "$File" in
+			LICENSE|Bootstrap.version) chmod 644 "$Stage/$File" ;;
+			*) chmod 755 "$Stage/$File" ;;
+		esac
+	done
+	for (( i = 0; i < ${#BootstrapLinks[@]}; ++i )); do
+		(cd "$Stage" && MSYS=winsymlinks:nativestrict ln -s "${BootstrapTargets[$i]}" "${BootstrapLinks[$i]}") || BootstrapRejected "Cannot create symbolic link '${BootstrapLinks[$i]}'"
+	done
+	if ! IsCompleteBootstrap "$Stage" || [[ $(cat "$Stage/Bootstrap.version") != "$BootstrapVersion" ]]; then
+		BootstrapRejected "The installation is incomplete or Bootstrap.version differs from $BootstrapVersion"
+	fi
+
+	# Serialize the final check and rename when two processes bootstrap the same version.
+	local Lock="$MalterlibBootstrapBinariesPath.lock" Attempt=0
+	until mkdir "$Lock" 2> "$BootstrapWorkDir/errors"; do
+		if (( ++Attempt > 100 )); then
+			BootstrapRejected "Cannot acquire '$Lock'. Remove a stale lock only if no other mib is running."
+		fi
+		sleep 0.1
+	done
+	trap 'rm -rf "$BootstrapWorkDir" "$BootstrapStageDir" "$MalterlibBootstrapBinariesPath.lock"' EXIT
+	if ! BootstrapInstalled; then
+		rm -rf "$MalterlibBootstrapBinariesPath"
+		mv "$Stage" "$MalterlibBootstrapBinariesPath"
+	fi
+
+	rm -rf "$BootstrapWorkDir" "$BootstrapStageDir" "$Lock"
+	trap - EXIT
+}
+
 function BootstrapCore()
 {
 	if ! [ -e Malterlib/Core ]; then
@@ -714,10 +1095,10 @@ function BootstrapCore()
 	fi
 
 	export MalterlibBootstrapBinariesPath="$HOME/.Malterlib/bootstrap/$BootstrapVersion"
-	if ! [ -e "$MalterlibBootstrapBinariesPath/Bootstrap.version" ]; then
+	if ! BootstrapInstalled; then
 		# The checkout's MTool installs the bootstrap version of the binaries beside it, which lag behind this script's
 		# until the repositories are updated.
-		if ! "$MalterlibExecutable" install-binaries &> /dev/null || ! [ -e "$MalterlibBootstrapBinariesPath/Bootstrap.version" ]; then
+		if ! "$MalterlibExecutable" install-binaries &> /dev/null || ! BootstrapInstalled; then
 			BootstrapInit
 			DetectRepoRoot
 			export TempDir=`mktemp -d`
@@ -740,14 +1121,16 @@ function BootstrapCore()
 				echo
 			fi
 
-			mkdir -p "$MalterlibBootstrapBinariesPath"
+			if [[ "$MalterlibReleaseCAs" != "" ]]; then
+				InstallVerifiedBootstrap "$TempDir/MTool.tar.gz"
+			else
+				mkdir -p "$MalterlibBootstrapBinariesPath"
+				BootstrapTar -xf "$TempDir/MTool.tar.gz" -C "$MalterlibBootstrapBinariesPath"
+			fi
+
 			pushd "$MalterlibBootstrapBinariesPath" > /dev/null
 				echo "$PWD:"
-				if [[ "$MalterlibPlatform" ==  "macOS" ]]; then
-					tar -xvf "$TempDir/MTool.tar.gz"
-				else
-					tar --force-local -xvf "$TempDir/MTool.tar.gz"
-				fi
+				ls
 				./mib install-binaries
 			popd > /dev/null
 

@@ -96,13 +96,13 @@ if [[ "${1:-}" == "--inside-container" ]]; then
   if command -v apt-get >/dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    apt-get install --yes --no-install-recommends ca-certificates curl git zstd postgresql nodejs npm util-linux passwd gdb libpython3-dev
+    apt-get install --yes --no-install-recommends ca-certificates curl git openssl zstd postgresql nodejs npm util-linux passwd gdb libpython3-dev
   elif command -v dnf >/dev/null 2>&1; then
-    dnf install --assumeyes ca-certificates curl git zstd tar postgresql-server nodejs npm util-linux shadow-utils gdb python3-libs
+    dnf install --assumeyes ca-certificates curl git openssl zstd tar postgresql-server nodejs npm util-linux shadow-utils gdb python3-libs
   elif command -v pacman >/dev/null 2>&1; then
-    pacman -Syu --noconfirm ca-certificates curl git zstd postgresql nodejs npm util-linux shadow gdb python
+    pacman -Syu --noconfirm ca-certificates curl git openssl zstd postgresql nodejs npm util-linux shadow gdb python
   elif command -v zypper >/dev/null 2>&1; then
-    zypper --non-interactive install ca-certificates curl git zstd tar gzip findutils postgresql-server nodejs-default npm-default util-linux shadow gdb python3
+    zypper --non-interactive install ca-certificates curl git openssl zstd tar gzip findutils postgresql-server nodejs-default npm-default util-linux shadow gdb python3
   else
     echo "No supported package manager found" >&2
     exit 1
