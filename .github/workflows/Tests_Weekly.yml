@@ -1,0 +1,50 @@
+# Copyright © Unbroken AB
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: Tests Weekly
+
+# Runs all tests on the default branch, also those that MALTERLIB_REDUCED_MACOS_TESTS leaves out of the runs for pushes, and builds
+# for x64 macOS on x64. A scheduled run is skipped when all tests have passed for the same commit before.
+on:
+  schedule:
+  - cron: '23 1 * * 6' # Saturdays. Runs that start at the full hour are often delayed.
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+    # Another run of the tests is better than none, so they also run when the earlier runs can't be listed.
+    - name: Look for an earlier run of this commit
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        EarlierRuns=0
+        if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+          EarlierRuns="$(timeout 60 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/Tests_Weekly.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq .total_count)" || EarlierRuns=0
+        fi
+        echo "Earlier successful runs of $GITHUB_SHA: $EarlierRuns"
+        if [[ "$EarlierRuns" == "0" ]]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi
+
+  tests:
+    name: All
+    needs: changes
+    if: needs.changes.outputs.changed == 'true'
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: true

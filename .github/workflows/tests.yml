@@ -7,6 +7,13 @@ on:
   push:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+    inputs:
+      full:
+        description: Run everything, whatever the repository Actions variables leave out
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +22,7 @@ env:
   MalterlibTerminalWidth: "120"
 
 concurrency:
-  group: ${{ github.ref }}
+  group: ${{ github.workflow }} ${{ github.ref }}
   cancel-in-progress: true
 
 # The warm jobs, which every test job needs, skip pull requests from branches in this repository: their push run tests the
@@ -67,7 +74,9 @@ jobs:
 
   warm_mac_x64:
     name: Warm Mac x64
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) &&
+      (vars.MALTERLIB_REDUCED_MACOS_TESTS != 'true' || inputs.full)
     uses: ./.github/workflows/Warm_Repository_Cache.yml
     with:
       platform: macOS
@@ -221,6 +230,9 @@ jobs:
       display_name: Linux x86 ${{ matrix.build.name }}
     name: Linux x86 ${{ matrix.build.name }}
 
+  # Few Mac jobs run at the same time, so they decide how long a run takes. Set the repository Actions variable
+  # MALTERLIB_REDUCED_MACOS_TESTS to true to leave out most of them: arm64 then tests the slow configurations only on the latest
+  # macOS, and x64 only has Release Testing, built on arm64. Tests_Weekly.yml runs everything.
   mac_arm64:
     needs: [warm_mac_arm64, warm_linux_arm64]
     strategy:
@@ -233,9 +245,11 @@ jobs:
         - configuration: 'Release Testing (Tests)'
           sanitizer: 'None'
           name: RelTest
+          all_os: true
         - configuration: 'Release (Tests)'
           sanitizer: 'None'
           name: Release
+          all_os: true
         - configuration: 'Release (Tests)'
           sanitizer: Thread
           name: TSan
@@ -251,10 +265,12 @@ jobs:
       architecture: arm64
       configuration: ${{ matrix.build.configuration }}
       sanitizer: ${{ matrix.build.sanitizer }}
+      latest_os_only: ${{ vars.MALTERLIB_REDUCED_MACOS_TESTS == 'true' && !inputs.full && !matrix.build.all_os }}
       display_name: Mac arm64 ${{ matrix.build.name }}
     name: Mac arm64 ${{ matrix.build.name }}
 
   mac_x64:
+    if: vars.MALTERLIB_REDUCED_MACOS_TESTS != 'true' || inputs.full
     needs: [warm_mac_x64, warm_linux_arm64]
     strategy:
       fail-fast: false
@@ -286,6 +302,18 @@ jobs:
       sanitizer: ${{ matrix.build.sanitizer }}
       display_name: Mac x64 ${{ matrix.build.name }}
     name: Mac x64 ${{ matrix.build.name }}
+
+  mac_x64_cross:
+    if: vars.MALTERLIB_REDUCED_MACOS_TESTS == 'true' && !inputs.full
+    needs: [warm_mac_arm64, warm_linux_arm64]
+    uses: ./.github/workflows/Test_macOS.yml
+    with:
+      platform: macOS
+      architecture: x64
+      configuration: 'Release Testing (Tests)'
+      cross_build: true
+      display_name: Mac x64 RelTest
+    name: Mac x64 RelTest Cross
 
   win_arm64:
     needs: [warm_win_arm64, warm_win_x64]

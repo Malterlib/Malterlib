@@ -19,6 +19,16 @@ on:
         required: false
         type: string
         default: 'None'
+      cross_build:
+        description: Build for x64 on an arm64 runner, which takes about half the time
+        required: false
+        type: boolean
+        default: false
+      latest_os_only:
+        description: Run the tests only on the latest macOS version, which has only arm64 runners
+        required: false
+        type: boolean
+        default: false
       display_name:
         required: true
         type: string
@@ -64,7 +74,7 @@ env:
 jobs:
   build:
     name: Build
-    runs-on: ${{ inputs.architecture == 'arm64' && 'xcode-27' || 'macos-26-intel' }}
+    runs-on: ${{ (inputs.architecture == 'arm64' || inputs.cross_build) && 'xcode-27' || 'macos-26-intel' }}
     timeout-minutes: 330
     env:
       BuildPlatform: ${{ inputs.platform }}
@@ -72,6 +82,8 @@ jobs:
       BuildConfiguration: ${{ inputs.configuration }}
       BuildSanitizer: ${{ inputs.sanitizer }}
       GITHUB_TOKEN: ${{ github.token }}
+      # The architecture of the tools that the build runs
+      BuildHostArchitecture: ${{ inputs.cross_build && 'arm64' || inputs.architecture }}
     steps:
     - uses: actions/checkout@v6
       with:
@@ -88,13 +100,13 @@ jobs:
     - name: Cache binary repositories
       uses: actions/cache/restore@v5
       with:
-        path: Binaries/Malterlib/${{ inputs.platform }}/${{ inputs.architecture }}
+        path: Binaries/Malterlib/${{ inputs.platform }}/${{ env.BuildHostArchitecture }}
         key: >-
-          malterlib-binaries-v3-${{ runner.os }}-${{ inputs.platform }}-${{ inputs.architecture }}-${{
-          hashFiles(format('.github/repository-cache/MalterlibBinaries-{0}-{1}.MRepo', inputs.platform, inputs.architecture))
+          malterlib-binaries-v3-${{ runner.os }}-${{ inputs.platform }}-${{ env.BuildHostArchitecture }}-${{
+          hashFiles(format('.github/repository-cache/MalterlibBinaries-{0}-{1}.MRepo', inputs.platform, env.BuildHostArchitecture))
           }}
         restore-keys: |
-          malterlib-binaries-v3-${{ runner.os }}-${{ inputs.platform }}-${{ inputs.architecture }}-
+          malterlib-binaries-v3-${{ runner.os }}-${{ inputs.platform }}-${{ env.BuildHostArchitecture }}-
     - name: Restore llvm-project
       uses: actions/cache/restore@v5
       with:
@@ -142,7 +154,9 @@ jobs:
       matrix:
         include: |-
           ${{ fromJSON(
-            inputs.architecture == 'arm64' && '[
+            inputs.latest_os_only && '[
+              {"os":"xcode-27","display_os":"27"}
+            ]' || inputs.architecture == 'arm64' && '[
               {"os":"macos-15","display_os":"15"},
               {"os":"macos-26","display_os":"26"},
               {"os":"xcode-27","display_os":"27"}
